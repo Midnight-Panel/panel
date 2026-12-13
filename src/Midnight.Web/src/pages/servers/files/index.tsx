@@ -41,12 +41,11 @@ import {
 } from "@/icons";
 import { useConfirm } from "@/lib/confirm";
 import { formatBytes } from "@/lib/format";
-import { notifyError, notifySuccess } from "@/lib/notify";
 import { cn } from "@/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { toast } from "sonner";
+import { notifyError, notifyInfo, notifySuccess, notifyTask } from "@/lib/notify";
 import { useServerContext } from "../hooks";
 import { ChmodDialog, TextValueDialog } from "./dialogs";
 import {
@@ -224,7 +223,7 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
   // A folder that doesn't exist (anymore): back to the root
   useEffect(() => {
     if (!notFound || directory === "/") return;
-    toast.error(t("Files.DirectoryNotFound", directory));
+    notifyError(t("Files.DirectoryNotFound", directory));
     navigate(filesUrl(uuid, "/"), { replace: true });
   }, [notFound, directory, navigate, uuid, t]);
 
@@ -296,30 +295,20 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
   const copy = (entry: FileEntry) => run(() => serverFilesApi.copy(uuid, joinPath(directory, entry.name)), t("Files.Copied", entry.name));
 
   const compress = async (items: FileEntry[], format: ArchiveFormat) => {
-    const id = toast.loading(t("Files.Compressing", items.length));
-
-    try {
-      const archive = await serverFilesApi.compress(uuid, directory, items.map((entry) => entry.name), format);
-      toast.success(t("Files.Compressed", archive.name), { id });
-      clearSelection();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error), { id });
-    } finally {
-      await refreshCurrent();
-    }
+    const archive = await notifyTask(
+      () => serverFilesApi.compress(uuid, directory, items.map((entry) => entry.name), format),
+      { loading: t("Files.Compressing", items.length), success: (result) => t("Files.Compressed", result.name) },
+    );
+    if (archive) clearSelection();
+    await refreshCurrent();
   };
 
   const extract = async (entry: FileEntry) => {
-    const id = toast.loading(t("Files.Extracting", entry.name));
-
-    try {
-      await serverFilesApi.decompress(uuid, directory, entry.name);
-      toast.success(t("Files.Extracted", entry.name), { id });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error), { id });
-    } finally {
-      await refreshCurrent();
-    }
+    await notifyTask(() => serverFilesApi.decompress(uuid, directory, entry.name), {
+      loading: t("Files.Extracting", entry.name),
+      success: t("Files.Extracted", entry.name),
+    });
+    await refreshCurrent();
   };
 
   const remove = async (items: FileEntry[]) => {
@@ -402,26 +391,22 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
   };
 
   const downloadAsZip = async (items: FileEntry[]) => {
-    const id = toast.loading("ZIP-Archiv wird erstellt und heruntergeladen...");
-    try {
-      await serverFilesApi.downloadZip(uuid, items.map((i) => joinPath(directory, i.name)));
-      toast.success("Download erfolgreich", { id });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error), { id });
-    }
+    await notifyTask(() => serverFilesApi.downloadZip(uuid, items.map((i) => joinPath(directory, i.name))), {
+      loading: "ZIP-Archiv wird erstellt und heruntergeladen...",
+      success: "Download erfolgreich",
+    });
   };
 
   const compressSelection = async (archiveName: string) => {
     setDialog(null);
-    const id = toast.loading("Archiv wird erstellt...");
-    try {
-      const format = archiveName.endsWith(".tar.gz") ? "tar.gz" : "zip";
-      await serverFilesApi.compress(uuid, directory, selection.map((i) => i.name), format);
-      toast.success(`Archiv ${archiveName} erstellt`, { id });
+    const format = archiveName.endsWith(".tar.gz") ? "tar.gz" : "zip";
+    const archive = await notifyTask(
+      () => serverFilesApi.compress(uuid, directory, selection.map((i) => i.name), format),
+      { loading: "Archiv wird erstellt...", success: `Archiv ${archiveName} erstellt` },
+    );
+    if (archive) {
       clearSelection();
       await refreshCurrent();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error), { id });
     }
   };
 
@@ -447,16 +432,16 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
         const archivePath = joinPath(uploadedDir, archiveName);
         const targetDir = settings.targetFolder || uploadedDir;
         try {
-          toast.info(`Upload von ${archiveName} abgeschlossen. Entpacke...`);
+          notifyInfo(`Upload von ${archiveName} abgeschlossen. Entpacke...`);
           const res = await serverFilesApi.extract(uuid, archivePath, targetDir, settings.conflictMode);
           if (res?.jobId) {
             setActiveJob({ id: res.jobId, title: `Entpacke ${archiveName}` });
           } else {
-            toast.success(`${archiveName} erfolgreich entpackt`);
+            notifySuccess(`${archiveName} erfolgreich entpackt`);
             void refreshAll();
           }
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : String(error));
+          notifyError(error instanceof Error ? error.message : String(error));
         }
       }
     });

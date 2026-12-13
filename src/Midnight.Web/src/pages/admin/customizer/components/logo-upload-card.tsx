@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDropzone } from "react-dropzone";
-import { toast } from "sonner";
+import { notifyError, notifySuccess } from "@/lib/notify";
 import { brandingApi } from "@/api/branding";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +30,7 @@ export function LogoUploadCard({
 
   const handleUpload = async (file: File) => {
     if (file.size > 2 * 1024 * 1024) {
-      toast.error("File must be 2 MB or smaller.");
+      notifyError("File must be 2 MB or smaller.");
       return;
     }
 
@@ -38,10 +38,10 @@ export function LogoUploadCard({
     try {
       if (type === "favicon") {
         await brandingApi.uploadFavicon(file);
-        toast.success("Favicon uploaded.");
+        notifySuccess("Favicon uploaded.");
       } else {
         await brandingApi.uploadLogo(type, file);
-        toast.success(
+        notifySuccess(
           type === "light"
             ? "Light mode logo uploaded."
             : "Dark mode logo uploaded.",
@@ -49,7 +49,7 @@ export function LogoUploadCard({
       }
       await onSuccess();
     } catch (err) {
-      toast.error((err instanceof Error && err.message) || "Failed to upload image.");
+      notifyError((err instanceof Error && err.message) || "Failed to upload image.");
     } finally {
       setLoading(false);
     }
@@ -60,10 +60,10 @@ export function LogoUploadCard({
     try {
       if (type === "favicon") {
         await brandingApi.deleteFavicon();
-        toast.success("Favicon reset to default.");
+        notifySuccess("Favicon reset to default.");
       } else {
         await brandingApi.deleteLogo(type);
-        toast.success(
+        notifySuccess(
           type === "light"
             ? "Light logo reset to default."
             : "Dark logo reset to default.",
@@ -71,7 +71,7 @@ export function LogoUploadCard({
       }
       await onSuccess();
     } catch (err) {
-      toast.error((err instanceof Error && err.message) || "Failed to reset.");
+      notifyError((err instanceof Error && err.message) || "Failed to reset.");
     } finally {
       setLoading(false);
     }

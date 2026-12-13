@@ -7,13 +7,12 @@ import { TabNav, type TabNavItem } from "@/components/shared/tab-nav";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useT } from "@/i18n";
 import { ChipIcon, EyeIcon, OctagonAlertIcon } from "@/icons";
-import { notifyError, notifySuccess } from "@/lib/notify";
 import { Permissions } from "@/lib/permissions";
 import { hasServerPermission, isReadServerPermission, ServerPermissions } from "@/lib/server-permissions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Outlet, useNavigate, useParams } from "react-router";
-import { toast } from "sonner";
+import { notifyError, notifySuccess } from "@/lib/notify";
 import { CopyButton, ServerStateBadge, ServerStatusBadge } from "./components/badges";
 import { PowerButtons } from "./components/power-buttons";
 import { serverNavigation } from "./navigation";
@@ -37,7 +36,7 @@ function ServerContent({ uuid }: { uuid: string }) {
 
   useEffect(() => {
     connection.setHandlers({
-      onError: (message) => toast.error(message),
+      onError: (message) => notifyError(message),
       onInstallCompleted: () => void queryClient.invalidateQueries({ queryKey: serverQueryKey(uuid) }),
     });
 

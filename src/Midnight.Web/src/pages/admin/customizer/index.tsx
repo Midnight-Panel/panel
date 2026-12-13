@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { toast } from "sonner";
+import { notifyError, notifyInfo, notifySuccess } from "@/lib/notify";
 import { isSafeLink } from "@/lib/returnUrl";
 import { useBranding } from "@/contexts/BrandingContext";
 import { brandingApi } from "@/api/branding";
@@ -183,17 +183,17 @@ export default function AdminCustomizerPage() {
     setValue("accentColor", preset.accentColor, { shouldDirty: true, shouldValidate: true });
     setValue("loginBackgroundType", "gradient", { shouldDirty: true, shouldValidate: true });
     setValue("loginBackgroundValue", preset.gradient, { shouldDirty: true, shouldValidate: true });
-    toast.success(`Theme preset "${preset.name}" applied.`);
+    notifySuccess(`Theme preset "${preset.name}" applied.`);
   };
 
   const handleAddFooterLink = () => {
     if (!newLinkLabel.trim() || !newLinkUrl.trim()) {
-      toast.error("Please enter a label and URL.");
+      notifyError("Please enter a label and URL.");
       return;
     }
 
     if (!isSafeLink(newLinkUrl.trim())) {
-      toast.error("URL must start with /, http:// or https://.");
+      notifyError("URL must start with /, http:// or https://.");
       return;
     }
 
@@ -207,7 +207,7 @@ export default function AdminCustomizerPage() {
     setNewLinkLabel("");
     setNewLinkUrl("");
     setNewLinkNewTab(true);
-    toast.success("Link added to footer.");
+    notifySuccess("Link added to footer.");
   };
 
   const onSubmit = async (values: FormValues) => {
@@ -226,10 +226,10 @@ export default function AdminCustomizerPage() {
         loginBackgroundValue: values.loginBackgroundValue ?? null,
         customCss: values.customCss ?? null,
       });
-      toast.success("Branding settings saved.");
+      notifySuccess("Branding settings saved.");
       await reload();
     } catch (err) {
-      toast.error(
+      notifyError(
         (err instanceof Error && err.message) ||
           "Failed to save branding settings.",
       );
@@ -248,10 +248,10 @@ export default function AdminCustomizerPage() {
     if (scope === "all") {
       try {
         await brandingApi.reset();
-        toast.success("All branding settings reset to defaults.");
+        notifySuccess("All branding settings reset to defaults.");
         await reload();
       } catch (err) {
-        toast.error((err instanceof Error && err.message) || "Failed to reset.");
+        notifyError((err instanceof Error && err.message) || "Failed to reset.");
       }
       return;
     }
@@ -265,7 +265,7 @@ export default function AdminCustomizerPage() {
         "linear-gradient(135deg, #0e0e10 0%, #1c1c22 50%, #0e0e10 100%)",
         { shouldDirty: true },
       );
-      toast.info("Colors and gradient reset. Save to confirm.");
+      notifyInfo("Colors and gradient reset. Save to confirm.");
       return;
     }
 
@@ -274,17 +274,17 @@ export default function AdminCustomizerPage() {
         await brandingApi.deleteLogo("light");
         await brandingApi.deleteLogo("dark");
         await brandingApi.deleteFavicon();
-        toast.success("Logos and favicon reset to defaults.");
+        notifySuccess("Logos and favicon reset to defaults.");
         await reload();
       } catch (err) {
-        toast.error((err instanceof Error && err.message) || "Failed to remove images.");
+        notifyError((err instanceof Error && err.message) || "Failed to remove images.");
       }
       return;
     }
 
     if (scope === "css") {
       setValue("customCss", "", { shouldDirty: true });
-      toast.info("Custom CSS cleared. Save to apply.");
+      notifyInfo("Custom CSS cleared. Save to apply.");
       return;
     }
   };
@@ -1098,7 +1098,7 @@ export default function AdminCustomizerPage() {
                       customCss: branding.customCss || "",
                     });
                   }
-                  toast.info("Changes discarded.");
+                  notifyInfo("Changes discarded.");
                 }}
                 disabled={saving}
                 className="h-8 text-xs text-gray-300 hover:text-white hover:bg-white/10"

@@ -9,7 +9,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { HelmetProvider } from "react-helmet-async";
 import { BrowserRouter } from "react-router";
-import { Toaster } from "sonner";
+import { Toaster } from "sileo";
 import App from "./App.tsx";
 import "./index.css";
 import { MaintenanceOverlay } from "@/components/shared/maintenance-overlay";
@@ -18,9 +18,10 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 5_000 } },
 });
 
+/** Sileo toasts in the panel's light or dark theme, see lib/notify.ts */
 function ThemedToaster() {
   const { theme } = useTheme();
-  return <Toaster theme={theme} position="bottom-right" closeButton />;
+  return <Toaster theme={theme} position="bottom-right" offset={{ bottom: 20, right: 20 }} />;
 }
 
 createRoot(document.getElementById("root")!).render(
