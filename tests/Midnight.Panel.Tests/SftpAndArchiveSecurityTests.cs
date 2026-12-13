@@ -45,24 +45,6 @@ public class SftpAndArchiveSecurityTests
     }
 
     [Fact]
-    public void PermissionMapping_ReadOnlySession_DeniesWritePermissions()
-    {
-        var sftpResponse = new DemonSftpAuthResponse
-        {
-            Success = true,
-            ReadOnly = true,
-            Permissions = [ServerPermissions.FileRead]
-        };
-
-        var hasWrite = sftpResponse.Permissions.Contains(ServerPermissions.All) ||
-                       sftpResponse.Permissions.Contains(ServerPermissions.FileCreate) ||
-                       sftpResponse.Permissions.Contains(ServerPermissions.FileUpdate);
-
-        Assert.False(hasWrite);
-        Assert.True(sftpResponse.ReadOnly);
-    }
-
-    [Fact]
     public void TwoFactorPolicy_With2FaEnabled_PasswordLoginIsRefused()
     {
         var userHas2Fa = true;

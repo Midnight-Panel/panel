@@ -18,19 +18,30 @@ public class RemoteNodesController : ControllerBase
     private readonly ServerService _serverService;
     private readonly BackupService _backupService;
     private readonly ActivityService _activity;
+    private readonly SftpAuthService _sftpAuth;
     private readonly DataContext _context;
     private readonly ILogger<RemoteNodesController> _logger;
 
     public RemoteNodesController(NodeService nodeService, ServerService serverService, BackupService backupService, ActivityService activity,
-        DataContext context, ILogger<RemoteNodesController> logger)
+        SftpAuthService sftpAuth, DataContext context, ILogger<RemoteNodesController> logger)
     {
         _nodeService = nodeService;
         _serverService = serverService;
         _backupService = backupService;
         _activity = activity;
+        _sftpAuth = sftpAuth;
         _context = context;
         _logger = logger;
     }
+
+    /// <summary>
+    /// Checks an SFTP login. 200 with the server and the permissions of the user, 401 for wrong credentials or an
+    /// unknown server, 403 without file.sftp or for locked accounts, 409 for suspended / installing servers,
+    /// 429 after too many failures. Only servers of the calling node.
+    /// </summary>
+    [HttpPost("sftp/auth")]
+    public Task<DemonSftpAuthResponse> SftpAuth([FromBody] DemonSftpAuthRequest request, CancellationToken cancellationToken)
+        => _sftpAuth.AuthenticateAsync(NodeId, request, cancellationToken);
 
     private int NodeId => int.Parse(User.FindFirst(NodeAuthenticationHandler.NodeIdClaim)!.Value);
 

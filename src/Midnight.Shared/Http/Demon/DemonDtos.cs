@@ -58,39 +58,3 @@ public class BootServer
     public string Name { get; set; } = "";
 }
 
-// ─── SFTP Authentication: POST /api/nodes/remote/sftp/auth ──────────────────
-
-public class DemonSftpAuthRequest
-{
-    public string Username { get; set; } = "";
-    public string ServerShortId { get; set; } = "";
-    public string AuthType { get; set; } = ""; // "password" or "publickey"
-    public string? Password { get; set; }
-    public string? PublicKey { get; set; }
-    public string ClientIp { get; set; } = "";
-}
-
-public class DemonSftpAuthResponse
-{
-    public bool Success { get; set; }
-    public string? ErrorCode { get; set; }
-    public string? ErrorMessage { get; set; }
-    public int UserId { get; set; }
-    public Guid ServerUuid { get; set; }
-    public string ServerName { get; set; } = "";
-    public List<string> Permissions { get; set; } = [];
-    public bool ReadOnly { get; set; }
-    public long DiskLimitBytes { get; set; }
-    public List<string> DeniedFileExtensions { get; set; } = [];
-}
-
-public class DemonSftpActivityBatchRequest
-{
-    public Guid ServerUuid { get; set; }
-    public int UserId { get; set; }
-    public string ClientIp { get; set; } = "";
-    public int FilesUploaded { get; set; }
-    public int FilesDeleted { get; set; }
-    public List<string> SummaryFiles { get; set; } = [];
-}
-

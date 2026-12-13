@@ -1012,6 +1012,7 @@
       "file_pull": "downloaded a file from a URL",
       "file_chmod": "changed file permissions",
       "file_download": "downloaded a file",
+      "sftp_login": "logged in with SFTP",
       "backup_create": "created a backup",
       "backup_delete": "deleted a backup",
       "backup_restore": "restored a backup",

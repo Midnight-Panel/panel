@@ -27,6 +27,9 @@ public static class ServerPermissions
     public const string FileDelete = "file.delete";
     public const string FileArchive = "file.archive";
 
+    /// <summary>Log in with SFTP. Every SFTP action also needs the matching file permission.</summary>
+    public const string FileSftp = "file.sftp";
+
     public const string BackupRead = "backup.read";
     public const string BackupCreate = "backup.create";
     public const string BackupDelete = "backup.delete";
@@ -79,7 +82,8 @@ public static class ServerPermissions
             new(FileCreate, "Create and upload files"),
             new(FileUpdate, "Edit, rename, move and chmod files"),
             new(FileDelete, "Delete files"),
-            new(FileArchive, "Compress and extract archives")
+            new(FileArchive, "Compress and extract archives"),
+            new(FileSftp, "Connect with SFTP (each action also needs the permission above)")
         ]),
         new("backup", "Backups", [
             new(BackupRead, "See backups"),

@@ -23,6 +23,7 @@ export default function ServerSettingsPage() {
   const { server, can } = useServerContext();
   const canRename = can(ServerPermissions.SettingsRename);
   const canReinstall = can(ServerPermissions.SettingsReinstall);
+  const canSftp = can(ServerPermissions.FileSftp);
   const locked = !canRename || server.suspended;
   const { user } = useAuth();
   const { t } = useT();
@@ -114,7 +115,7 @@ export default function ServerSettingsPage() {
       </form>
 
       <div className="space-y-6">
-        <SftpSettingsCard nodeFqdn={server.nodeFqdn} sftpPort={server.sftpPort} username={sftpUser} />
+        {canSftp && <SftpSettingsCard nodeFqdn={server.nodeFqdn} sftpPort={server.sftpPort} username={sftpUser} />}
 
         {canReinstall && (
           <SectionCard danger icon={<RegenerateIcon />} title={t("Servers.Reinstall")} description={t("Servers.ReinstallUserHint")}>
