@@ -199,30 +199,13 @@ public class ServerFilesController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>The demon downloads the url in the background (202), a notice event reports the result</summary>
-    [HttpPost("pull")]
-    [RequirePermission(Permissions.AccountWrite)]
-    public async Task<IActionResult> Pull(Guid uuid, [FromBody] PullFileRequest request, CancellationToken cancellationToken)
-    {
-        var server = await GetServerAsync(uuid, ServerPermissions.FileCreate, cancellationToken);
-
-        await ProxyAsync(async () => { await _nodeClient.PullFileAsync(server.Node, server.Uuid, request, cancellationToken); return 0; }, cancellationToken);
-        await _activity.LogAsync(server.Id, ActivityEvents.FilePull, new Dictionary<string, string?>
-        {
-            ["url"] = request.Url,
-            ["directory"] = request.Directory,
-            ["file"] = request.FileName
-        });
-
-        return Accepted();
-    }
-
     /// <summary>
     /// multipart/form-data with one or more "files" parts, streamed to the demon without buffering.
     /// Size limit Servers.MaxUploadBytes (default 1 GiB) → 413.
     /// </summary>
     [HttpPost("upload")]
     [RequirePermission(Permissions.AccountWrite)]
+    [RequestSizeLimit(1024L * 1024L * 1024L)]
     public async Task<IActionResult> Upload(Guid uuid, [FromQuery] string? directory, CancellationToken cancellationToken)
     {
         var limit = _configuration.CurrentValue.Servers.MaxUploadBytes;
@@ -245,12 +228,15 @@ public class ServerFilesController : ControllerBase
         var server = await GetServerAsync(uuid, ServerPermissions.FileCreate, cancellationToken);
         var path = RequirePath(directory ?? "/", "directory");
 
-        // The original content type carries the multipart boundary
+        // Allow stream rewinding if SocketsHttpHandler retries a connection
+        Request.EnableBuffering();
+        if (Request.Body.CanSeek)
+            Request.Body.Position = 0;
+
+        // The original content type carries the multipart boundary.
+        // Stream without manually promising Content-Length to allow chunked streaming and avoid socket mismatch errors.
         var content = new StreamContent(Request.Body);
         content.Headers.TryAddWithoutValidation("Content-Type", Request.ContentType);
-
-        if (Request.ContentLength is { } length)
-            content.Headers.ContentLength = length;
 
         try
         {

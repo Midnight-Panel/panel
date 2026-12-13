@@ -187,7 +187,14 @@ builder.Services.AddHttpClient(NodeClient.HttpClientName, client => client.Timeo
 
 // Uploads, downloads and long file operations: no overall timeout (callers use their own), but don't hang on connecting
 builder.Services.AddHttpClient(NodeClient.StreamingHttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
-    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(10) });
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        PooledConnectionIdleTimeout = TimeSpan.FromSeconds(15),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+        KeepAlivePingDelay = TimeSpan.FromSeconds(15),
+        KeepAlivePingTimeout = TimeSpan.FromSeconds(5)
+    });
 
 var app = builder.Build();
 

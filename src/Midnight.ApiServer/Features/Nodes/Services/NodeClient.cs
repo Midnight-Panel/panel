@@ -150,9 +150,6 @@ public class NodeClient
     public Task ChmodFilesAsync(Node node, Guid uuid, ChmodFilesRequest request, CancellationToken cancellationToken)
         => SendLongAsync<object>(node, HttpMethod.Post, FilesPath(uuid, "chmod"), request, FileTimeout, cancellationToken, readBody: false);
 
-    /// <summary>The demon downloads the file in the background (202)</summary>
-    public Task PullFileAsync(Node node, Guid uuid, PullFileRequest request, CancellationToken cancellationToken)
-        => SendLongAsync<object>(node, HttpMethod.Post, FilesPath(uuid, "pull"), request, FileTimeout, cancellationToken, readBody: false);
 
     /// <summary>api/servers/{uuid}/files/{action}?{key}={escaped value}</summary>
     internal static string FilesPath(Guid uuid, string action, string? key = null, string? value = null)
@@ -344,6 +341,7 @@ public class NodeClient
         HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError } => "The hostname could not be resolved",
         HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => "SSL handshake failed",
         JsonException => "The demon sent an invalid response",
+        _ when exception.Message.Contains("Content-Length promised") => "The upload stream to the node daemon was interrupted or closed prematurely",
         _ => exception.Message
     };
 }

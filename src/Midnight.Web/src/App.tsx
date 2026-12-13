@@ -7,6 +7,7 @@ import AccountLayout from "@/pages/account/layout";
 import ApiKeysPage from "@/pages/account/api-keys";
 import ProfilePage from "@/pages/account/profile";
 import SecurityPage from "@/pages/account/security";
+import SshKeysPage from "@/pages/account/ssh-keys";
 import NodeAllocationsPage from "@/pages/admin/nodes/allocations";
 import NodeLayout from "@/pages/admin/nodes/layout";
 import NodesPage from "@/pages/admin/nodes/list";
@@ -101,6 +102,7 @@ export default function App() {
           <Route index element={<ProfilePage />} />
           <Route path="security" element={<SecurityPage />} />
           <Route path="api-keys" element={<ApiKeysPage />} />
+          <Route path="ssh-keys" element={<SshKeysPage />} />
         </Route>
 
         <Route path="admin" element={<AdminOverviewPage />} />

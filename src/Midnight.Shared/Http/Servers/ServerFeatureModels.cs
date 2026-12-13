@@ -128,17 +128,33 @@ public class FileChmod
     public string Mode { get; set; } = "644";
 }
 
-public class PullFileRequest
+public class StreamDownloadZipRequest
 {
-    [Required, Url, MaxLength(2048)]
-    public string Url { get; set; } = "";
+    [Required, MinLength(1)]
+    public List<string> Files { get; set; } = [];
+}
+
+public class ExtractArchiveRequest
+{
+    [Required, MaxLength(4096)]
+    public string ArchiveFile { get; set; } = "";
 
     [Required, MaxLength(4096)]
-    public string Directory { get; set; } = "/";
+    public string TargetDirectory { get; set; } = "/";
 
-    /// <summary>null = name from the url / Content-Disposition</summary>
-    [MaxLength(255)]
-    public string? FileName { get; set; }
+    /// <summary>"overwrite", "skip", "rename"</summary>
+    [RegularExpression("^(overwrite|skip|rename)$")]
+    public string ConflictMode { get; set; } = "overwrite";
+}
+
+public class ArchiveOperationProgress
+{
+    public Guid JobId { get; set; }
+    public string Status { get; set; } = "running"; // "running", "completed", "cancelled", "failed"
+    public int ProcessedFiles { get; set; }
+    public int TotalFiles { get; set; }
+    public long ProcessedBytes { get; set; }
+    public string? ErrorMessage { get; set; }
 }
 
 // ─── Backups: /api/servers/{uuid}/backups ───────────────────────────────────

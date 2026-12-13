@@ -22,9 +22,28 @@ interface QueuedUpload {
   id: number;
   file: File;
   directory: string;
+  displayName: string;
+  onDone?: (file: File, directory: string) => Promise<void> | void;
 }
 
-/** Upload queue with per file progress (3 parallel uploads) */
+function resolveFileTarget(baseDirectory: string, file: File): { targetDir: string; displayName: string } {
+  const relPath = (((file as any).relativePath as string | undefined) || file.webkitRelativePath || file.name).replace(/\\/g, "/");
+  if (relPath.includes("/")) {
+    const segments = relPath.split("/").filter(Boolean);
+    segments.pop(); // Remove file name
+    if (segments.length > 0) {
+      const subFolder = segments.join("/");
+      const normalizedBase = baseDirectory.replace(/\/+$/, "");
+      const combined = `${normalizedBase}/${subFolder}`.replace(/\/+/g, "/");
+      const targetDir = combined.startsWith("/") ? combined : `/${combined}`;
+      return { targetDir, displayName: relPath };
+    }
+  }
+  const cleanBase = baseDirectory.replace(/\/+$/, "");
+  return { targetDir: cleanBase || "/", displayName: file.name };
+}
+
+/** Upload queue with per file progress and folder path preservation */
 export function useUploads(uuid: string) {
   const queryClient = useQueryClient();
   const [items, setItems] = useState<UploadItem[]>([]);
@@ -36,7 +55,7 @@ export function useUploads(uuid: string) {
   const update = (id: number, patch: Partial<UploadItem>) =>
     setItems((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)));
 
-  const run = async ({ id, file, directory }: QueuedUpload) => {
+  const run = async ({ id, file, directory, onDone }: QueuedUpload) => {
     const controller = new AbortController();
     controllers.current.set(id, controller);
     update(id, { status: "uploading" });
@@ -49,7 +68,6 @@ export function useUploads(uuid: string) {
         directory,
         file,
         (loaded) => {
-          // Keep re-renders cheap on fast connections
           const now = performance.now();
           if (now - lastUpdate < 100 && loaded < file.size) return;
           lastUpdate = now;
@@ -59,10 +77,21 @@ export function useUploads(uuid: string) {
       );
 
       update(id, { status: "done", loaded: file.size });
-      void queryClient.invalidateQueries({ queryKey: filesQueryKey(uuid, directory) });
+      void queryClient.invalidateQueries({ queryKey: filesQueryKey(uuid) });
+
+      if (onDone) {
+        try {
+          await onDone(file, directory);
+        } catch (callbackErr) {
+          console.error("Fehler in onDone-Callback nach Upload:", callbackErr);
+        }
+      }
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") update(id, { status: "cancelled" });
-      else update(id, { status: "error", error: error instanceof ApiError || error instanceof Error ? error.message : String(error) });
+      if (error instanceof DOMException && error.name === "AbortError") {
+        update(id, { status: "cancelled" });
+      } else {
+        update(id, { status: "error", error: error instanceof ApiError || error instanceof Error ? error.message : String(error) });
+      }
     } finally {
       controllers.current.delete(id);
     }
@@ -79,14 +108,35 @@ export function useUploads(uuid: string) {
     }
   };
 
-  const add = (files: File[], directory: string) => {
+  const add = (
+    files: File[],
+    baseDirectory: string,
+    onDone?: (file: File, directory: string) => Promise<void> | void,
+  ) => {
     if (files.length === 0) return;
 
-    const added = files.map((file) => ({ id: nextId.current++, file, directory }));
+    const added: QueuedUpload[] = files.map((file) => {
+      const { targetDir, displayName } = resolveFileTarget(baseDirectory, file);
+      return {
+        id: nextId.current++,
+        file,
+        directory: targetDir,
+        displayName,
+        onDone,
+      };
+    });
+
     queue.current.push(...added);
     setItems((list) => [
       ...list,
-      ...added.map(({ id, file }) => ({ id, name: file.name, directory, size: file.size, loaded: 0, status: "queued" as const })),
+      ...added.map(({ id, displayName, directory, file }) => ({
+        id,
+        name: displayName,
+        directory,
+        size: file.size,
+        loaded: 0,
+        status: "queued" as const,
+      })),
     ]);
     pump();
   };
@@ -97,7 +147,9 @@ export function useUploads(uuid: string) {
     if (queued >= 0) {
       queue.current.splice(queued, 1);
       update(id, { status: "cancelled" });
-    } else controllers.current.get(id)?.abort();
+    } else {
+      controllers.current.get(id)?.abort();
+    }
   };
 
   const cancelAll = () => {

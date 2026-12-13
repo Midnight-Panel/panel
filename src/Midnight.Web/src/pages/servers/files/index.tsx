@@ -28,7 +28,6 @@ import {
   DownloadIcon,
   FolderIcon,
   FolderOpenIcon,
-  GlobeIcon,
   HorizontalDotsIcon,
   LockIcon,
   OctagonAlertIcon,
@@ -49,7 +48,14 @@ import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type Reac
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useServerContext } from "../hooks";
-import { ChmodDialog, PullDialog, TextValueDialog } from "./dialogs";
+import { ChmodDialog, TextValueDialog } from "./dialogs";
+import {
+  CompressSelectionDialog,
+  UploadExtractPrompt,
+  ArchiveProgressModal,
+  type ExtractUploadSettings,
+} from "./zip-operations-dialogs";
+import type { ArchiveOperationProgress } from "@/api/server-files";
 import { FileTypeIcon } from "./file-icon";
 import { UploadPanel } from "./uploads";
 import { useUploads } from "./use-uploads";
@@ -93,18 +99,101 @@ export default function ServerFilesPage() {
 
 type DialogState =
   | { type: "new-folder" }
-  | { type: "pull" }
+  | { type: "compress"; entries: FileEntry[] }
+  | { type: "extract-upload"; files: File[]; archiveName: string }
   | { type: "rename"; entry: FileEntry }
   | { type: "move"; entries: FileEntry[] }
   | { type: "chmod"; entry: FileEntry };
 
 const headerCell = "px-3 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400";
 
+async function scanDroppedFilesAndFolders(dataTransfer: DataTransfer): Promise<File[]> {
+  const files: File[] = [];
+  const items = dataTransfer.items;
+
+  const readEntriesBatch = (dirReader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> =>
+    new Promise((resolve, reject) => {
+      dirReader.readEntries(resolve, reject);
+    });
+
+  const readAllEntries = async (dirReader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> => {
+    const entries: FileSystemEntry[] = [];
+    let batch: FileSystemEntry[];
+    do {
+      batch = await readEntriesBatch(dirReader);
+      entries.push(...batch);
+    } while (batch.length > 0);
+    return entries;
+  };
+
+  const getFileFromEntry = (fileEntry: FileSystemFileEntry): Promise<File> =>
+    new Promise((resolve, reject) => {
+      fileEntry.file(resolve, reject);
+    });
+
+  const traverse = async (entry: FileSystemEntry, currentPath = ""): Promise<void> => {
+    if (entry.isFile) {
+      try {
+        const file = await getFileFromEntry(entry as FileSystemFileEntry);
+        const relativePath = currentPath ? `${currentPath}/${file.name}` : file.name;
+        Object.defineProperty(file, "relativePath", {
+          value: relativePath,
+          writable: true,
+          configurable: true,
+        });
+        Object.defineProperty(file, "webkitRelativePath", {
+          value: relativePath,
+          writable: true,
+          configurable: true,
+        });
+        files.push(file);
+      } catch (err) {
+        console.error("Fehler beim Lesen der Datei:", entry.fullPath, err);
+      }
+    } else if (entry.isDirectory) {
+      try {
+        const dirEntry = entry as FileSystemDirectoryEntry;
+        const dirReader = dirEntry.createReader();
+        const entries = await readAllEntries(dirReader);
+        const nextPath = currentPath ? `${currentPath}/${entry.name}` : entry.name;
+        for (const child of entries) {
+          await traverse(child, nextPath);
+        }
+      } catch (err) {
+        console.error("Fehler beim Lesen des Ordners:", entry.fullPath, err);
+      }
+    }
+  };
+
+  if (items && items.length > 0) {
+    const promises: Promise<void>[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.kind === "file") {
+        const entry = item.webkitGetAsEntry?.();
+        if (entry) {
+          promises.push(traverse(entry));
+        }
+      }
+    }
+    if (promises.length > 0) {
+      await Promise.all(promises);
+      if (files.length > 0) return files;
+    }
+  }
+
+  return Array.from(dataTransfer.files);
+}
+
 function FileBrowser({ uuid, directory, permissions, onUpload }: {
   uuid: string;
   directory: string;
   permissions: FilePermissionSet;
-  onUpload: (files: File[], directory: string) => void;
+  onUpload: (
+    files: File[],
+    directory: string,
+    onDone?: (file: File, directory: string) => Promise<void> | void,
+  ) => void;
 }) {
   const { t, formatDate } = useT();
   const locale = useLocale();
@@ -112,6 +201,7 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const uploadInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
 
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: "name", descending: false });
@@ -120,6 +210,8 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
   const [anchor, setAnchor] = useState<number | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [activeJob, setActiveJob] = useState<{ id: string; title: string } | null>(null);
+  const [jobProgress, setJobProgress] = useState<ArchiveOperationProgress | null>(null);
 
   const query = useQuery({
     queryKey: filesQueryKey(uuid, directory),
@@ -279,11 +371,95 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
     await refreshAll();
   };
 
-  const pull = async (url: string, fileName: string | null) => {
-    await serverFilesApi.pull(uuid, url, directory, fileName);
-    notifySuccess(t("Files.Pull.Started"));
-    // The node downloads in the background
-    window.setTimeout(() => void refreshCurrent(), 4000);
+  useEffect(() => {
+    if (!activeJob) return;
+    const interval = window.setInterval(async () => {
+      try {
+        const p = await serverFilesApi.archiveProgress(uuid, activeJob.id);
+        setJobProgress(p);
+        if (p.status !== "running") {
+          window.clearInterval(interval);
+          void refreshCurrent();
+        }
+      } catch {
+        window.clearInterval(interval);
+      }
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [activeJob, uuid]);
+
+  const cancelJob = async () => {
+    if (!activeJob) return;
+    try {
+      await serverFilesApi.cancelArchive(uuid, activeJob.id);
+    } catch {
+      // Ignoriert
+    } finally {
+      setActiveJob(null);
+      setJobProgress(null);
+      void refreshCurrent();
+    }
+  };
+
+  const downloadAsZip = async (items: FileEntry[]) => {
+    const id = toast.loading("ZIP-Archiv wird erstellt und heruntergeladen...");
+    try {
+      await serverFilesApi.downloadZip(uuid, items.map((i) => joinPath(directory, i.name)));
+      toast.success("Download erfolgreich", { id });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error), { id });
+    }
+  };
+
+  const compressSelection = async (archiveName: string) => {
+    setDialog(null);
+    const id = toast.loading("Archiv wird erstellt...");
+    try {
+      const format = archiveName.endsWith(".tar.gz") ? "tar.gz" : "zip";
+      await serverFilesApi.compress(uuid, directory, selection.map((i) => i.name), format);
+      toast.success(`Archiv ${archiveName} erstellt`, { id });
+      clearSelection();
+      await refreshCurrent();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error), { id });
+    }
+  };
+
+  const handleIncomingFiles = (files: File[]) => {
+    if (files.length === 0) return;
+    const archive = files.find((f) => f.name.endsWith(".zip") || f.name.endsWith(".tar.gz") || f.name.endsWith(".tar"));
+    if (archive && permissions.archive) {
+      setDialog({ type: "extract-upload", files, archiveName: archive.name });
+    } else {
+      onUpload(files, directory);
+    }
+  };
+
+  const confirmExtractUpload = (settings: ExtractUploadSettings, files: File[], archiveName: string) => {
+    setDialog(null);
+    if (!settings.autoExtract) {
+      onUpload(files, directory);
+      return;
+    }
+
+    onUpload(files, directory, async (uploadedFile, uploadedDir) => {
+      if (uploadedFile.name === archiveName) {
+        const archivePath = joinPath(uploadedDir, archiveName);
+        const targetDir = settings.targetFolder || uploadedDir;
+        try {
+          toast.info(`Upload von ${archiveName} abgeschlossen. Entpacke...`);
+          const res = await serverFilesApi.extract(uuid, archivePath, targetDir, settings.conflictMode);
+          if (res?.jobId) {
+            setActiveJob({ id: res.jobId, title: `Entpacke ${archiveName}` });
+          } else {
+            toast.success(`${archiveName} erfolgreich entpackt`);
+            void refreshAll();
+          }
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : String(error));
+        }
+      }
+    });
   };
 
   // ─── Upload / drag & drop ───────────────────────────────────────────────
@@ -303,12 +479,13 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
     if (dragDepth.current === 0) setDragging(false);
   };
 
-  const onDrop = (event: DragEvent) => {
+  const onDrop = async (event: DragEvent) => {
     if (!hasFiles(event)) return;
     event.preventDefault();
     dragDepth.current = 0;
     setDragging(false);
-    onUpload(Array.from(event.dataTransfer.files), directory);
+    const files = await scanDroppedFilesAndFolders(event.dataTransfer);
+    handleIncomingFiles(files);
   };
 
   // ─── Render ─────────────────────────────────────────────────────────────
@@ -384,9 +561,9 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
                       <UploadIcon />
                       {t("Files.Upload.Files")}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setDialog({ type: "pull" })}>
-                      <GlobeIcon />
-                      {t("Files.Pull.Title")}
+                    <DropdownMenuItem onClick={() => folderInput.current?.click()}>
+                      <FolderIcon />
+                      Ganzen Ordner hochladen
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -397,7 +574,20 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
                 multiple
                 hidden
                 onChange={(event) => {
-                  onUpload(Array.from(event.target.files ?? []), directory);
+                  handleIncomingFiles(Array.from(event.target.files ?? []));
+                  event.target.value = "";
+                }}
+              />
+              <input
+                ref={folderInput}
+                type="file"
+                // @ts-expect-error webkitdirectory is standard in browsers
+                webkitdirectory=""
+                directory=""
+                multiple
+                hidden
+                onChange={(event) => {
+                  handleIncomingFiles(Array.from(event.target.files ?? []));
                   event.target.value = "";
                 }}
               />
@@ -412,11 +602,25 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
         onDragEnter={onDragEnter}
         onDragOver={(event) => hasFiles(event) && event.preventDefault()}
         onDragLeave={onDragLeave}
-        onDrop={onDrop}
+        onDrop={(e) => void onDrop(e)}
       >
+        {dragging && (
+          <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand-500 bg-brand-500/10 backdrop-blur-xs">
+            <UploadIcon className="size-10 animate-bounce text-brand-500" />
+            <p className="text-base font-semibold text-brand-600 dark:text-brand-400">
+              Dateien oder Ordner hier ablegen
+            </p>
+          </div>
+        )}
         {selection.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 bg-brand-500/[0.04] px-4 py-2.5 dark:border-gray-800 dark:bg-brand-500/[0.06]">
             <span className="me-auto text-sm font-medium text-gray-800 dark:text-white/90">{t("Files.SelectedCount", selection.length)}</span>
+            {permissions.readContent && (
+              <Button size="xs" variant="outline" onClick={() => void downloadAsZip(selection)}>
+                <DownloadIcon className="size-4" />
+                Als ZIP herunterladen
+              </Button>
+            )}
             {multiDownload && (
               <Button size="xs" variant="outline" onClick={() => void download(selection[0])}>
                 <DownloadIcon className="size-4" />
@@ -430,17 +634,10 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
               </Button>
             )}
             {permissions.archive && (
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button size="xs" variant="outline" />}>
-                  <ArchiveIcon className="size-4" />
-                  {t("Files.Actions.Compress")}
-                  <ChevronDownIcon className="size-3.5" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-40">
-                  <DropdownMenuItem onClick={() => void compress(selection, "tar.gz")}>.tar.gz</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void compress(selection, "zip")}>.zip</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button size="xs" variant="outline" onClick={() => setDialog({ type: "compress", entries: selection })}>
+                <ArchiveIcon className="size-4" />
+                Auswahl komprimieren
+              </Button>
             )}
             {permissions.delete && (
               <Button size="xs" variant="destructive" onClick={() => void remove(selection)}>
@@ -676,7 +873,40 @@ function FileBrowser({ uuid, directory, permissions, onUpload }: {
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog?.type === "pull" && <PullDialog icon={<GlobeIcon />} directory={directory} onSubmit={pull} onClose={() => setDialog(null)} />}
+      {dialog?.type === "compress" && (
+        <CompressSelectionDialog
+          open
+          selectedCount={dialog.entries.length}
+          onCompress={compressSelection}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {dialog?.type === "extract-upload" && (
+        <UploadExtractPrompt
+          open
+          fileName={dialog.archiveName}
+          currentDirectory={directory}
+          onConfirm={(settings) => confirmExtractUpload(settings, dialog.files, dialog.archiveName)}
+          onUploadOnly={() => {
+            const files = dialog.files;
+            setDialog(null);
+            onUpload(files, directory);
+          }}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+      {activeJob && (
+        <ArchiveProgressModal
+          open
+          title={activeJob.title}
+          progress={jobProgress}
+          onCancel={() => void cancelJob()}
+          onClose={() => {
+            setActiveJob(null);
+            setJobProgress(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -31,6 +31,15 @@ export interface FileChmod {
 
 export type ArchiveFormat = "tar.gz" | "zip";
 
+export interface ArchiveOperationProgress {
+  jobId: string;
+  status: "running" | "completed" | "cancelled" | "failed";
+  processedFiles: number;
+  totalFiles: number;
+  processedBytes: number;
+  errorMessage?: string | null;
+}
+
 export interface DownloadTicket {
   url: string;
 }
@@ -98,8 +107,31 @@ export const serverFilesApi = {
 
   chmod: (uuid: string, root: string, files: FileChmod[]) => api.post(`${base(uuid)}/chmod`, { root, files }),
 
-  pull: (uuid: string, url: string, directory: string, fileName?: string | null) =>
-    api.post(`${base(uuid)}/pull`, { url, directory, fileName: fileName || null }),
+  extract: (uuid: string, archiveFile: string, targetDirectory: string, conflictMode: "overwrite" | "skip" | "rename" = "overwrite") =>
+    api.post<ArchiveOperationProgress>(`${base(uuid)}/archive/extract`, { archiveFile, targetDirectory, conflictMode }),
+
+  archiveProgress: (uuid: string, jobId: string) =>
+    api.get<ArchiveOperationProgress>(`${base(uuid)}/archive/progress/${jobId}`),
+
+  cancelArchive: (uuid: string, jobId: string) =>
+    api.post(`${base(uuid)}/archive/cancel/${jobId}`, {}),
+
+  downloadZip: async (uuid: string, files: string[]) => {
+    const res = await sendRaw(`${base(uuid)}/archive/download-zip`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ files }),
+    });
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `files-archive-${Date.now()}.zip`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  },
 
   downloadTicket: (uuid: string, file: string) => api.post<DownloadTicket>(`${base(uuid)}/download-ticket?file=${q(file)}`),
 

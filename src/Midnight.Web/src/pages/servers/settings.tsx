@@ -1,32 +1,23 @@
 import { serversApi } from "@/api/servers";
 import { useAuth } from "@/auth/AuthContext";
-import { DefinitionList, SectionCard } from "@/components/shared/section-card";
+import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
-import { FloppyDiscIcon, FolderIcon, PencilIcon, RegenerateIcon } from "@/icons";
+import { FloppyDiscIcon, PencilIcon, RegenerateIcon } from "@/icons";
 import { useConfirm } from "@/lib/confirm";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { ServerPermissions } from "@/lib/server-permissions";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
-import { CopyButton } from "./components/badges";
 import { serverQueryKey, useServerContext } from "./hooks";
 import { applyProblemErrors } from "./schema";
-
-function CopyValue({ value }: { value: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 font-mono text-xs">
-      {value}
-      <CopyButton text={value} />
-    </span>
-  );
-}
+import { SftpSettingsCard } from "./settings/sftp-card";
 
 export default function ServerSettingsPage() {
   const { server, can } = useServerContext();
@@ -97,12 +88,6 @@ export default function ServerSettingsPage() {
 
   const sftpUser = `${user?.username ?? "user"}.${server.uuid.slice(0, 8)}`;
 
-  const sftp: Array<[string, ReactNode]> = [
-    [t("Servers.SftpAddress"), <CopyValue key="address" value={`sftp://${server.nodeFqdn}:${server.sftpPort}`} />],
-    [t("Servers.SftpUsername"), <CopyValue key="username" value={sftpUser} />],
-    [t("Common.Password"), <span key="password" className="text-xs font-normal text-gray-500 dark:text-gray-400">{t("Servers.SftpPasswordHint")}</span>],
-  ];
-
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
       <form onSubmit={form.handleSubmit(rename)} noValidate className="lg:col-span-2">
@@ -129,9 +114,7 @@ export default function ServerSettingsPage() {
       </form>
 
       <div className="space-y-6">
-        <SectionCard icon={<FolderIcon />} title={t("Servers.Sftp")} description={t("Servers.SftpHint")}>
-          <DefinitionList rows={sftp} />
-        </SectionCard>
+        <SftpSettingsCard nodeFqdn={server.nodeFqdn} sftpPort={server.sftpPort} username={sftpUser} />
 
         {canReinstall && (
           <SectionCard danger icon={<RegenerateIcon />} title={t("Servers.Reinstall")} description={t("Servers.ReinstallUserHint")}>

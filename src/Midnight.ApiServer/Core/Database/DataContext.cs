@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Midnight.ApiServer.Features.Account.Entities;
 using Midnight.ApiServer.Features.Application.Entities;
 using Midnight.ApiServer.Features.Branding.Entities;
 using Midnight.ApiServer.Features.Databases.Entities;
@@ -49,6 +50,7 @@ public abstract class DataContext : DbContext
     public DbSet<DatabaseHost> DatabaseHosts => Set<DatabaseHost>();
     public DbSet<ServerDatabase> ServerDatabases => Set<ServerDatabase>();
     public DbSet<ApplicationKey> ApplicationKeys => Set<ApplicationKey>();
+    public DbSet<UserSshKey> UserSshKeys => Set<UserSshKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -113,6 +115,20 @@ public abstract class DataContext : DbContext
                 .WithMany()
                 .HasForeignKey(x => x.CreatedById)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<UserSshKey>(sshKey =>
+        {
+            sshKey.HasIndex(x => new { x.UserId, x.Fingerprint }).IsUnique();
+            sshKey.Property(x => x.Name).HasMaxLength(64);
+            sshKey.Property(x => x.KeyType).HasMaxLength(32);
+            sshKey.Property(x => x.Fingerprint).HasMaxLength(128);
+            sshKey.Property(x => x.PublicKey).HasMaxLength(4096);
+
+            sshKey.HasOne(x => x.User)
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Node>(node =>

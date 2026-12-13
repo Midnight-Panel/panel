@@ -35,6 +35,7 @@ export default function AccountLayout() {
           { label: t("Account.Overview"), to: "/account", icon: <UserCircleIcon /> },
           { label: t("Nav.Security"), to: "/account/security", icon: <LockIcon /> },
           { label: t("Nav.ApiKeys"), to: "/account/api-keys", icon: <KeyIcon /> },
+          { label: "SSH-Schlüssel", to: "/account/ssh-keys", icon: <KeyIcon /> },
         ]}
       />
 
