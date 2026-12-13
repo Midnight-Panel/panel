@@ -32,6 +32,12 @@ import ShardDetailPage from "@/pages/admin/shards/detail";
 import ShardsPage from "@/pages/admin/shards/list";
 import ExtensionDetailPage from "@/pages/admin/extensions/detail";
 import ExtensionsPage from "@/pages/admin/extensions/list";
+import AdminCoinsPage from "@/pages/admin/coins";
+import AdminTicketPage from "@/pages/admin/tickets/detail";
+import AdminTicketsPage from "@/pages/admin/tickets/list";
+import CoinFarmPage from "@/pages/coin-farm";
+import SupportTicketPage from "@/pages/support/detail";
+import SupportPage from "@/pages/support/list";
 import UserEditPage from "@/pages/admin/users/edit";
 import UsersLayout from "@/pages/admin/users/layout";
 import UsersPage from "@/pages/admin/users/list";
@@ -98,6 +104,10 @@ export default function App() {
           <Route path="activity" element={<ServerActivityPage />} />
         </Route>
 
+        <Route path="support" element={<SupportPage />} />
+        <Route path="support/:id" element={<SupportTicketPage />} />
+        <Route path="coin-farm" element={<CoinFarmPage />} />
+
         <Route path="account" element={<AccountLayout />}>
           <Route index element={<ProfilePage />} />
           <Route path="security" element={<SecurityPage />} />
@@ -137,6 +147,9 @@ export default function App() {
         <Route path="admin/shards/:id" element={<ShardDetailPage />} />
         <Route path="admin/extensions" element={<ExtensionsPage />} />
         <Route path="admin/extensions/:id" element={<ExtensionDetailPage />} />
+        <Route path="admin/tickets" element={<AdminTicketsPage />} />
+        <Route path="admin/tickets/:id" element={<AdminTicketPage />} />
+        <Route path="admin/coins" element={<AdminCoinsPage />} />
         <Route path="admin/settings" element={<AdminSettingsPage />} />
         <Route
           path="admin/api"

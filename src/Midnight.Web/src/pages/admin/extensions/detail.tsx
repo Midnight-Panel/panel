@@ -1,3 +1,4 @@
+import { extensionFeaturesQueryKey } from "@/api/extension-features";
 import { extensionsApi } from "@/api/extensions";
 import type { ExtensionDetail } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
@@ -18,18 +19,22 @@ import {
   ChatIcon,
   DatabaseIcon,
   DocIcon,
+  DollarIcon,
   DownloadIcon,
   FileIcon,
   FloppyDiscIcon,
   FolderIcon,
   GearIcon,
   GlobeIcon,
+  HourglassIcon,
   InfoCircleIcon,
   LinkIcon,
   LockIcon,
   PluginIcon,
+  TicketIcon,
   TrashBinIcon,
 } from "@/icons";
+import { getSchemaTitles } from "@/lib/extension-schema";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { Permissions } from "@/lib/permissions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,6 +62,12 @@ function renderDetailIcon(icon?: string | null, className = "size-7") {
       return <GlobeIcon className={className} />;
     case "bolt":
       return <BoltIcon className={className} />;
+    case "ticket":
+      return <TicketIcon className={className} />;
+    case "dollar":
+      return <DollarIcon className={className} />;
+    case "hourglass":
+      return <HourglassIcon className={className} />;
     default:
       return <PluginIcon className={className} />;
   }
@@ -126,6 +137,7 @@ export default function ExtensionDetailPage() {
       setSaving(true);
       await extensionsApi.updateConfig(extensionId, JSON.stringify(parsed));
       await queryClient.invalidateQueries({ queryKey: ["admin", "extensions", extensionId] });
+      await queryClient.invalidateQueries({ queryKey: extensionFeaturesQueryKey });
       notifySuccess(t("Extensions.SaveSuccess"));
     } catch (err: unknown) {
       if (err instanceof SyntaxError) {
@@ -143,6 +155,7 @@ export default function ExtensionDetailPage() {
     try {
       await extensionsApi.toggle(extensionId, checked);
       await queryClient.invalidateQueries({ queryKey: ["admin", "extensions", extensionId] });
+      await queryClient.invalidateQueries({ queryKey: extensionFeaturesQueryKey });
       notifySuccess(
         t(
           "Extensions.Toggled",
@@ -187,6 +200,7 @@ export default function ExtensionDetailPage() {
   };
 
   const configKeys = useMemo(() => Object.keys(parsedValues), [parsedValues]);
+  const schemaTitles = useMemo(() => getSchemaTitles(extension?.configSchemaJson), [extension?.configSchemaJson]);
 
   if (isLoading || !extension) {
     return (
@@ -284,14 +298,16 @@ export default function ExtensionDetailPage() {
                   />
                 </div>
 
-                <Button
-                  variant="outline"
-                  onClick={handleDelete}
-                  className="text-red-500 hover:border-red-500 hover:bg-red-50 hover:text-red-600 dark:border-red-500/30 dark:bg-red-500/5 dark:text-red-400 dark:hover:bg-red-500/10"
-                >
-                  <TrashBinIcon className="mr-1.5 size-4" />
-                  {t("Extensions.Uninstall")}
-                </Button>
+                {!extension.isCore && (
+                  <Button
+                    variant="outline"
+                    onClick={handleDelete}
+                    className="text-red-500 hover:border-red-500 hover:bg-red-50 hover:text-red-600 dark:border-red-500/30 dark:bg-red-500/5 dark:text-red-400 dark:hover:bg-red-500/10"
+                  >
+                    <TrashBinIcon className="mr-1.5 size-4" />
+                    {t("Extensions.Uninstall")}
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -418,10 +434,10 @@ export default function ExtensionDetailPage() {
                         >
                           <div>
                             <Label className="text-sm font-medium text-gray-800 dark:text-white/90">
-                              {key}
+                              {schemaTitles[key] ?? key}
                             </Label>
-                            <span className="block text-xs text-gray-500 dark:text-gray-400">
-                              Toggle {key}
+                            <span className="block font-mono text-xs text-gray-500 dark:text-gray-400">
+                              {key}
                             </span>
                           </div>
                           <Switch
@@ -435,7 +451,7 @@ export default function ExtensionDetailPage() {
                     return (
                       <div key={key} className="space-y-1.5">
                         <Label className="text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-300">
-                          {key}
+                          {schemaTitles[key] ?? key}
                         </Label>
                         <Input
                           type={isNum ? "number" : "text"}

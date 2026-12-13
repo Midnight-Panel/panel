@@ -15,6 +15,9 @@ public record ExtensionSummaryResponse
     public string? SourceUrl { get; init; }
     public string? PackageFileName { get; init; }
     public bool IsEnabled { get; init; } = true;
+
+    /// <summary>Built-in feature of the panel (tickets, coins, coin farm): can be disabled but not uninstalled</summary>
+    public bool IsCore { get; init; }
     public DateTimeOffset InstalledAt { get; init; }
     public DateTimeOffset UpdatedAt { get; init; }
 }

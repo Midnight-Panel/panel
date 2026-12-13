@@ -167,6 +167,9 @@ builder.Services.AddScoped<IShardImportExportService, ShardImportExportService>(
 builder.Services.AddScoped<ISystemSettingsService, SystemSettingsService>();
 builder.Services.AddScoped<IBrandingService, BrandingService>();
 builder.Services.AddScoped<IExtensionService, ExtensionService>();
+builder.Services.AddScoped<ExtensionFeatureService>();
+builder.Services.AddScoped<TicketService>();
+builder.Services.AddScoped<CoinService>();
 builder.Services.AddScoped<ServerService>();
 builder.Services.AddScoped<ConsoleProxy>();
 builder.Services.AddSingleton<ConsoleTicketService>();

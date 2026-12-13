@@ -152,6 +152,10 @@ public partial class ExtensionService : IExtensionService
             throw HttpApiException.BadRequest($"Invalid JSON configuration format: {ex.Message}");
         }
 
+        // Built-in feature extensions only accept their own, valid settings
+        if (BuiltinExtensions.IsBuiltin(entity.Identifier))
+            configValuesJson = BuiltinExtensions.ValidateConfig(entity.Identifier, configValuesJson);
+
         entity.ConfigValuesJson = configValuesJson;
         entity.UpdatedAt = DateTimeOffset.UtcNow;
         await _context.SaveChangesAsync(cancellationToken);
@@ -167,6 +171,7 @@ public partial class ExtensionService : IExtensionService
             throw HttpApiException.BadRequest("Identifier must not be empty.");
         if (!IsSafeIdentifier(identifier))
             throw HttpApiException.BadRequest("Invalid identifier", "Use 1-64 lowercase letters, digits, '.', '-' or '_', starting with a letter or digit.");
+        EnsureNotBuiltin(identifier);
 
         var existing = await _context.Extensions.FirstOrDefaultAsync(x => x.Identifier == identifier, cancellationToken);
         if (existing != null)
@@ -278,6 +283,8 @@ public partial class ExtensionService : IExtensionService
         var entity = await _context.Extensions.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (entity == null)
             throw HttpApiException.NotFound("Extension not found.");
+        if (BuiltinExtensions.IsBuiltin(entity.Identifier))
+            throw HttpApiException.BadRequest("Built-in extension", "Built-in extensions can't be uninstalled, disable them instead.");
 
         _context.Extensions.Remove(entity);
         await _context.SaveChangesAsync(cancellationToken);
@@ -341,6 +348,7 @@ public partial class ExtensionService : IExtensionService
             if (!IsSafeIdentifier(identifier))
                 throw HttpApiException.BadRequest("Invalid identifier",
                     $"The extension identifier '{manifest.Identifier}' may only contain lowercase letters, digits, '.', '-' and '_' (max. 64 characters).");
+            EnsureNotBuiltin(identifier);
 
             // 1. Extract into a temporary directory first so a broken package never replaces a working install
             installDir = Path.Combine(_storagePaths.ExtensionInstalled, identifier);
@@ -494,11 +502,51 @@ public partial class ExtensionService : IExtensionService
         }
     }
 
+    private static void EnsureNotBuiltin(string identifier)
+    {
+        if (BuiltinExtensions.IsBuiltin(identifier))
+            throw HttpApiException.BadRequest("Reserved identifier", $"'{identifier}' belongs to a built-in extension of the panel.");
+    }
+
     private async Task EnsureDefaultsAsync(CancellationToken cancellationToken)
     {
-        if (await _context.Extensions.AnyAsync(cancellationToken))
+        if (!await _context.Extensions.AnyAsync(cancellationToken))
+            await AddExampleExtensionsAsync(cancellationToken);
+
+        await EnsureBuiltinExtensionsAsync(cancellationToken);
+    }
+
+    /// <summary>The built-in feature extensions (tickets, coins, coin farm) exist on every panel, disabled until an admin enables them</summary>
+    private async Task EnsureBuiltinExtensionsAsync(CancellationToken cancellationToken)
+    {
+        var existing = await _context.Extensions
+            .Where(x => BuiltinExtensions.Identifiers.Contains(x.Identifier))
+            .Select(x => x.Identifier)
+            .ToListAsync(cancellationToken);
+
+        if (existing.Count == BuiltinExtensions.Identifiers.Length)
             return;
 
+        var missing = BuiltinExtensions.CreateEntities(DateTimeOffset.UtcNow)
+            .Where(x => !existing.Contains(x.Identifier))
+            .ToList();
+
+        _context.Extensions.AddRange(missing);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another request added them at the same time
+            foreach (var entity in missing)
+                _context.Entry(entity).State = EntityState.Detached;
+        }
+    }
+
+    private async Task AddExampleExtensionsAsync(CancellationToken cancellationToken)
+    {
         var defaults = new List<ExtensionEntity>
         {
             new()
@@ -603,6 +651,7 @@ public partial class ExtensionService : IExtensionService
         SourceUrl = entity.SourceUrl,
         PackageFileName = entity.PackageFileName,
         IsEnabled = entity.IsEnabled,
+        IsCore = BuiltinExtensions.IsBuiltin(entity.Identifier),
         InstalledAt = entity.InstalledAt,
         UpdatedAt = entity.UpdatedAt
     };
@@ -622,11 +671,12 @@ public partial class ExtensionService : IExtensionService
         SourceUrl = entity.SourceUrl,
         PackageFileName = entity.PackageFileName,
         IsEnabled = entity.IsEnabled,
+        IsCore = BuiltinExtensions.IsBuiltin(entity.Identifier),
         ConfigSchemaJson = entity.ConfigSchemaJson,
         ConfigValuesJson = entity.ConfigValuesJson,
         ReadmeMarkdown = entity.ReadmeMarkdown,
         InstalledFiles = installedFiles ?? [],
-        RequiredPermissions = [],
+        RequiredPermissions = BuiltinExtensions.GetRequiredPermissions(entity.Identifier),
         InstalledAt = entity.InstalledAt,
         UpdatedAt = entity.UpdatedAt
     };

@@ -36,6 +36,14 @@ public static class Permissions
     public const string AdminExtensionsRead = "admin.extensions.read";
     public const string AdminExtensionsWrite = "admin.extensions.write";
 
+    /// <summary>Support tickets of all users (only while the support-tickets extension is enabled)</summary>
+    public const string AdminTicketsRead = "admin.tickets.read";
+    public const string AdminTicketsWrite = "admin.tickets.write";
+
+    /// <summary>Coin balances of all users (only while the coins extension is enabled)</summary>
+    public const string AdminCoinsRead = "admin.coins.read";
+    public const string AdminCoinsWrite = "admin.coins.write";
+
     public const string AdminImagesRead = "admin.images.read";
     public const string AdminImagesWrite = "admin.images.write";
 
@@ -65,6 +73,8 @@ public static class Permissions
         new("admin.nodes", [AdminNodesRead, AdminNodesWrite]),
         new("admin.shards", [AdminShardsRead, AdminShardsWrite]),
         new("admin.extensions", [AdminExtensionsRead, AdminExtensionsWrite]),
+        new("admin.tickets", [AdminTicketsRead, AdminTicketsWrite]),
+        new("admin.coins", [AdminCoinsRead, AdminCoinsWrite]),
         new("admin.images", [AdminImagesRead, AdminImagesWrite]),
         new("admin.servers", [AdminServersRead, AdminServersWrite]),
         new("admin.api", [AdminApiRead, AdminApiWrite])

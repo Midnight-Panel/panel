@@ -476,6 +476,8 @@ export interface ExtensionSummary {
   sourceUrl?: string | null;
   packageFileName?: string | null;
   isEnabled: boolean;
+  /** Built-in feature of the panel (tickets, coins, coin farm): can be disabled but not uninstalled */
+  isCore: boolean;
   installedAt: string;
   updatedAt: string;
 }
@@ -515,6 +517,82 @@ export interface ExtensionConfigUpdateRequest {
 
 export interface ExtensionToggleRequest {
   isEnabled: boolean;
+}
+
+// Built-in feature extensions (Midnight.Shared/Http/Extensions/ExtensionFeatureModels.cs)
+
+export interface ExtensionFeatures {
+  tickets: { enabled: boolean; canCreate: boolean };
+  coins: { enabled: boolean; currencyName: string };
+  coinFarm: { enabled: boolean; intervalMinutes: number; coinsPerInterval: number; dailyLimit: number };
+}
+
+export type TicketStatus = "Open" | "Answered" | "Closed";
+
+export interface TicketSummary {
+  id: number;
+  subject: string;
+  status: TicketStatus;
+  userId: number;
+  username: string;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+  closedAt?: string | null;
+}
+
+export interface TicketMessage {
+  id: number;
+  authorId?: number | null;
+  authorName?: string | null;
+  isStaff: boolean;
+  body: string;
+  createdAt: string;
+}
+
+export interface TicketDetail extends TicketSummary {
+  messages: TicketMessage[];
+}
+
+export interface CreateTicketRequest {
+  subject: string;
+  message: string;
+}
+
+export interface TicketReplyRequest {
+  message: string;
+}
+
+export interface TicketStatusRequest {
+  status: TicketStatus;
+}
+
+export interface CoinBalance {
+  userId: number;
+  username: string;
+  balance: number;
+  updatedAt?: string | null;
+}
+
+export interface CoinBalanceUpdateRequest {
+  mode: "set" | "adjust";
+  amount: number;
+}
+
+export interface CoinFarmStatus {
+  balance: number;
+  currencyName: string;
+  intervalMinutes: number;
+  coinsPerInterval: number;
+  /** 0 = unlimited */
+  dailyLimit: number;
+  earnedToday: number;
+  /** Coins credited by this request */
+  credited: number;
+  /** Null once the daily limit is reached */
+  nextCreditAt?: string | null;
+  heartbeatSeconds: number;
+  serverTime: string;
 }
 
 

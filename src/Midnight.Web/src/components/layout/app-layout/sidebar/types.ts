@@ -1,3 +1,4 @@
+import type { FeatureKey } from "@/api/extension-features";
 import React from "react";
 
 export type MenuType = "main" | "server" | "admin";
@@ -7,6 +8,8 @@ export interface SubItem {
   key: string;
   path: string;
   permission?: string;
+  /** Only shown while this built-in extension is enabled */
+  feature?: FeatureKey;
 }
 
 export interface NavItem {
@@ -16,6 +19,8 @@ export interface NavItem {
   path?: string;
   /** Only shown with this permission */
   permission?: string;
+  /** Only shown while this built-in extension is enabled */
+  feature?: FeatureKey;
   /** Path prefixes that also mark this item as active */
   matchPrefix?: string;
   subItems?: SubItem[];

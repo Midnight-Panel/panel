@@ -1,8 +1,9 @@
+import { coinBalanceQueryKey, coinsApi, useExtensionFeatures } from "@/api/extension-features";
 import { serversApi } from "@/api/servers";
 import { Sidebar, SidebarContent, SidebarFooter, useSidebar } from "@/components/ui/sidebar";
 import { useAuth } from "@/auth/AuthContext";
 import { useT } from "@/i18n";
-import { ArrowLeftIcon } from "@/icons";
+import { ArrowLeftIcon, DollarIcon } from "@/icons";
 import { hasServerPermission } from "@/lib/server-permissions";
 import { serverQueryKey } from "@/pages/servers/hooks";
 import { serverNavigation, serverUuidFromPath } from "@/pages/servers/navigation";
@@ -52,6 +53,13 @@ export default function AppSidebar() {
   const { open, isMobile, isHovered } = useSidebar();
   const { pathname } = useLocation();
   const { can, settings } = useAuth();
+  const { features } = useExtensionFeatures();
+  const coinBalance = useQuery({
+    queryKey: coinBalanceQueryKey,
+    queryFn: coinsApi.balance,
+    enabled: features.coins.enabled,
+    staleTime: 30_000,
+  });
   const { t } = useT();
 
   const showContent = open || isHovered || isMobile;
@@ -82,11 +90,14 @@ export default function AppSidebar() {
         .map((item) => {
           if (!item.subItems) return item;
           const filteredSub = item.subItems.filter(
-            (sub) => !sub.permission || can(sub.permission),
+            (sub) => (!sub.permission || can(sub.permission)) && (!sub.feature || features[sub.feature].enabled),
           );
           return { ...item, subItems: filteredSub };
         })
         .filter((item) => {
+          if (item.feature && !features[item.feature].enabled) {
+            return false;
+          }
           if (item.subItems) {
             return item.subItems.length > 0;
           }
@@ -138,6 +149,20 @@ export default function AppSidebar() {
       {showContent && (
         <SidebarFooter className="p-0 px-4 pt-1 pb-4">
           <div className="rounded-xl border border-gray-200/70 bg-gray-50/60 px-3 py-2 text-center dark:border-white/5 dark:bg-white/[0.02]">
+            {features.coins.enabled && coinBalance.data && (
+              <div
+                className="mb-1.5 flex items-center justify-between border-b border-gray-200/70 pb-1.5 text-xs dark:border-white/5"
+                title={t("Coins.Balance")}
+              >
+                <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+                  <DollarIcon className="size-3.5" />
+                  {features.coins.currencyName}
+                </span>
+                <span className="font-semibold text-gray-800 dark:text-white/90">
+                  {coinBalance.data.balance.toLocaleString()}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
               <span className="flex items-center gap-1.5 font-mono text-[11px]">
                 <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />

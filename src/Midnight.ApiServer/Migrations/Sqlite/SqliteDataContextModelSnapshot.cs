@@ -17,6 +17,49 @@ namespace Midnight.ApiServer.Migrations.Sqlite
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.14");
 
+            modelBuilder.Entity("Midnight.ApiServer.Features.Account.Entities.UserSshKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KeyType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("LastUsedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Fingerprint")
+                        .IsUnique();
+
+                    b.ToTable("UserSshKeys");
+                });
+
             modelBuilder.Entity("Midnight.ApiServer.Features.Application.Entities.ApplicationKey", b =>
                 {
                     b.Property<int>("Id")
@@ -216,6 +259,38 @@ namespace Midnight.ApiServer.Migrations.Sqlite
                     b.ToTable("ServerDatabases");
                 });
 
+            modelBuilder.Entity("Midnight.ApiServer.Features.Extensions.Entities.CoinAccount", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Balance")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FarmDay")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("FarmIntervalStartedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("FarmLastSeenAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("FarmedToday")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("CoinAccounts");
+                });
+
             modelBuilder.Entity("Midnight.ApiServer.Features.Extensions.Entities.ExtensionEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -305,6 +380,73 @@ namespace Midnight.ApiServer.Migrations.Sqlite
                         .IsUnique();
 
                     b.ToTable("Extensions");
+                });
+
+            modelBuilder.Entity("Midnight.ApiServer.Features.Extensions.Entities.SupportTicket", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("ClosedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "UpdatedAt");
+
+                    b.HasIndex("UserId", "UpdatedAt");
+
+                    b.ToTable("SupportTickets");
+                });
+
+            modelBuilder.Entity("Midnight.ApiServer.Features.Extensions.Entities.SupportTicketMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AuthorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsStaff")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("TicketId", "CreatedAt");
+
+                    b.ToTable("SupportTicketMessages");
                 });
 
             modelBuilder.Entity("Midnight.ApiServer.Features.Nodes.Entities.Allocation", b =>
@@ -1164,6 +1306,17 @@ namespace Midnight.ApiServer.Migrations.Sqlite
                     b.ToTable("UserRoles");
                 });
 
+            modelBuilder.Entity("Midnight.ApiServer.Features.Account.Entities.UserSshKey", b =>
+                {
+                    b.HasOne("Midnight.ApiServer.Features.Users.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Midnight.ApiServer.Features.Application.Entities.ApplicationKey", b =>
                 {
                     b.HasOne("Midnight.ApiServer.Features.Users.Entities.User", "CreatedBy")
@@ -1201,6 +1354,46 @@ namespace Midnight.ApiServer.Migrations.Sqlite
                     b.Navigation("DatabaseHost");
 
                     b.Navigation("Server");
+                });
+
+            modelBuilder.Entity("Midnight.ApiServer.Features.Extensions.Entities.CoinAccount", b =>
+                {
+                    b.HasOne("Midnight.ApiServer.Features.Users.Entities.User", "User")
+                        .WithOne()
+                        .HasForeignKey("Midnight.ApiServer.Features.Extensions.Entities.CoinAccount", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Midnight.ApiServer.Features.Extensions.Entities.SupportTicket", b =>
+                {
+                    b.HasOne("Midnight.ApiServer.Features.Users.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Midnight.ApiServer.Features.Extensions.Entities.SupportTicketMessage", b =>
+                {
+                    b.HasOne("Midnight.ApiServer.Features.Users.Entities.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Midnight.ApiServer.Features.Extensions.Entities.SupportTicket", "Ticket")
+                        .WithMany("Messages")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Ticket");
                 });
 
             modelBuilder.Entity("Midnight.ApiServer.Features.Nodes.Entities.Allocation", b =>
@@ -1417,6 +1610,11 @@ namespace Midnight.ApiServer.Migrations.Sqlite
             modelBuilder.Entity("Midnight.ApiServer.Features.Databases.Entities.DatabaseHost", b =>
                 {
                     b.Navigation("Databases");
+                });
+
+            modelBuilder.Entity("Midnight.ApiServer.Features.Extensions.Entities.SupportTicket", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("Midnight.ApiServer.Features.Nodes.Entities.Node", b =>

@@ -51,6 +51,9 @@ public abstract class DataContext : DbContext
     public DbSet<ServerDatabase> ServerDatabases => Set<ServerDatabase>();
     public DbSet<ApplicationKey> ApplicationKeys => Set<ApplicationKey>();
     public DbSet<UserSshKey> UserSshKeys => Set<UserSshKey>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportTicketMessage> SupportTicketMessages => Set<SupportTicketMessage>();
+    public DbSet<CoinAccount> CoinAccounts => Set<CoinAccount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -404,6 +407,48 @@ public abstract class DataContext : DbContext
             ext.Property(x => x.Identifier).IsRequired().HasMaxLength(64);
             ext.Property(x => x.Name).IsRequired().HasMaxLength(128);
             ext.Property(x => x.Category).IsRequired().HasMaxLength(64);
+        });
+
+        // ─── Built-in feature extensions ─────────────────────────────────────
+
+        modelBuilder.Entity<SupportTicket>(ticket =>
+        {
+            ticket.HasIndex(x => new { x.UserId, x.UpdatedAt });
+            ticket.HasIndex(x => new { x.Status, x.UpdatedAt });
+            ticket.Property(x => x.Subject).HasMaxLength(TicketLimits.SubjectLength);
+
+            ticket.HasOne(x => x.User)
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SupportTicketMessage>(message =>
+        {
+            message.HasIndex(x => new { x.TicketId, x.CreatedAt });
+            message.Property(x => x.Body).HasMaxLength(TicketLimits.MessageLength);
+
+            message.HasOne(x => x.Ticket)
+                .WithMany(x => x.Messages)
+                .HasForeignKey(x => x.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Staff replies stay when the staff account is deleted
+            message.HasOne(x => x.Author)
+                .WithMany()
+                .HasForeignKey(x => x.AuthorId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<CoinAccount>(account =>
+        {
+            account.HasKey(x => x.UserId);
+            account.Property(x => x.Version).IsConcurrencyToken();
+
+            account.HasOne(x => x.User)
+                .WithOne()
+                .HasForeignKey<CoinAccount>(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

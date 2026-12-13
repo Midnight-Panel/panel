@@ -1,3 +1,4 @@
+import { useExtensionFeatures } from "@/api/extension-features";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
@@ -13,6 +14,7 @@ import { adminItems, navItems } from "../sidebar/data";
 export function PageSearch() {
   const { t } = useT();
   const { can } = useAuth();
+  const { features } = useExtensionFeatures();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -22,7 +24,7 @@ export function PageSearch() {
   const pages = useMemo(
     () => [
       ...[...navItems, ...adminItems]
-        .filter((item) => item.path && (!item.permission || can(item.permission)))
+        .filter((item) => item.path && (!item.permission || can(item.permission)) && (!item.feature || features[item.feature].enabled))
         .map((item) => ({ label: t(item.key), path: item.path! })),
       { label: t("Nav.Account"), path: "/account" },
       { label: t("Nav.Security"), path: "/account/security" },
@@ -30,7 +32,7 @@ export function PageSearch() {
       ...(can("admin.users.read") ? [{ label: t("AdminUsers.Sessions"), path: "/admin/users/sessions" }] : []),
       ...(can("admin.roles.read") ? [{ label: t("Nav.Admin.Roles"), path: "/admin/users/roles" }] : []),
     ],
-    [t, can],
+    [t, can, features],
   );
 
   const results = pages.filter((page) => page.label.toLowerCase().includes(query.trim().toLowerCase()));

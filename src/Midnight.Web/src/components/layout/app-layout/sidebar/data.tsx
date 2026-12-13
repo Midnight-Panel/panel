@@ -1,4 +1,4 @@
-import { BoxIcon, BrushIcon, ChipIcon, CodeIcon, DatabaseIcon, GearIcon, GroupIcon, LayerIcon, LayoutGridIcon, PieChartIcon, PluginIcon, UserCircleIcon } from "@/icons";
+import { BoxIcon, BrushIcon, ChipIcon, CodeIcon, DatabaseIcon, DollarIcon, GearIcon, GroupIcon, HourglassIcon, LayerIcon, LayoutGridIcon, PieChartIcon, PluginIcon, TicketIcon, UserCircleIcon } from "@/icons";
 import { Permissions } from "@/lib/permissions";
 import type { NavItem } from "./types";
 
@@ -14,6 +14,8 @@ export const adminNavItem: NavItem = {
     { key: "Nav.Admin.DatabaseHosts", path: "/admin/database-hosts", permission: Permissions.AdminServersRead },
     { key: "Nav.Admin.Shards", path: "/admin/shards", permission: Permissions.AdminShardsRead },
     { key: "Nav.Admin.Extensions", path: "/admin/extensions", permission: Permissions.AdminExtensionsRead },
+    { key: "Nav.Admin.Tickets", path: "/admin/tickets", permission: Permissions.AdminTicketsRead, feature: "tickets" },
+    { key: "Nav.Admin.Coins", path: "/admin/coins", permission: Permissions.AdminCoinsRead, feature: "coins" },
     { key: "Nav.Admin.ApplicationApi", path: "/admin/api", permission: Permissions.AdminApiRead },
     { key: "Nav.Admin.Customizer", path: "/admin/customizer", permission: Permissions.AdminSystemWrite },
     { key: "Nav.Admin.Settings", path: "/admin/settings", permission: Permissions.AdminSystemRead },
@@ -32,6 +34,19 @@ export const navItems: NavItem[] = [
     key: "Nav.Servers",
     path: "/servers",
     matchPrefix: "/servers",
+  },
+  {
+    icon: <TicketIcon className="size-6" />,
+    key: "Nav.Support",
+    path: "/support",
+    matchPrefix: "/support",
+    feature: "tickets",
+  },
+  {
+    icon: <HourglassIcon className="size-6" />,
+    key: "Nav.CoinFarm",
+    path: "/coin-farm",
+    feature: "coinFarm",
   },
   adminNavItem,
   {
@@ -93,6 +108,22 @@ export const adminItems: NavItem[] = [
     path: "/admin/extensions",
     matchPrefix: "/admin/extensions",
     permission: Permissions.AdminExtensionsRead,
+  },
+  {
+    icon: <TicketIcon className="size-6" />,
+    key: "Nav.Admin.Tickets",
+    path: "/admin/tickets",
+    matchPrefix: "/admin/tickets",
+    permission: Permissions.AdminTicketsRead,
+    feature: "tickets",
+  },
+  {
+    icon: <DollarIcon className="size-6" />,
+    key: "Nav.Admin.Coins",
+    path: "/admin/coins",
+    matchPrefix: "/admin/coins",
+    permission: Permissions.AdminCoinsRead,
+    feature: "coins",
   },
   {
     icon: <CodeIcon className="size-6" />,

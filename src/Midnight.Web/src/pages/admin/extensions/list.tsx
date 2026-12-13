@@ -1,3 +1,4 @@
+import { extensionFeaturesQueryKey } from "@/api/extension-features";
 import { extensionsApi } from "@/api/extensions";
 import type { ExtensionSummary, PagedQuery } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
@@ -12,6 +13,9 @@ import {
   BarChartIcon,
   BoltIcon,
   ChatIcon,
+  DollarIcon,
+  HourglassIcon,
+  TicketIcon,
   ChevronRightIcon,
   DatabaseIcon,
   DownloadIcon,
@@ -55,6 +59,12 @@ function renderExtensionIcon(icon?: string | null, className = "size-5") {
       return <GlobeIcon className={className} />;
     case "bolt":
       return <BoltIcon className={className} />;
+    case "ticket":
+      return <TicketIcon className={className} />;
+    case "dollar":
+      return <DollarIcon className={className} />;
+    case "hourglass":
+      return <HourglassIcon className={className} />;
     default:
       return <PluginIcon className={className} />;
   }
@@ -114,6 +124,7 @@ export default function ExtensionsPage() {
     try {
       await extensionsApi.toggle(ext.id, newStatus);
       await queryClient.invalidateQueries({ queryKey: ["admin", "extensions"] });
+      await queryClient.invalidateQueries({ queryKey: extensionFeaturesQueryKey });
       notifySuccess(
         t(
           "Extensions.Toggled",
@@ -412,7 +423,7 @@ export default function ExtensionsPage() {
                     <DownloadIcon className="size-4" />
                   </Button>
 
-                  {can(Permissions.AdminExtensionsWrite) && (
+                  {can(Permissions.AdminExtensionsWrite) && !ext.isCore && (
                     <Button
                       variant="ghost"
                       size="icon-sm"

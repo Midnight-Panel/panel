@@ -62,6 +62,21 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MigrationsCreateEveryTableOfTheModel()
+    {
+        await _context.Database.MigrateAsync();
+
+        // UserSshKeys was missing a migration for a while (EnsureCreated based tests didn't notice)
+        foreach (var table in _context.Model.GetEntityTypes().Select(x => x.GetTableName()).OfType<string>().Distinct())
+        {
+            var count = await _context.Database
+                .SqlQueryRaw<int>($"SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = '{table}'")
+                .SingleAsync();
+            Assert.Equal(1, count);
+        }
+    }
+
+    [Fact]
     public async Task FreshDatabaseIsNotTouched()
     {
         var pending = (await _context.Database.GetPendingMigrationsAsync()).ToArray();

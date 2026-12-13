@@ -1,4 +1,6 @@
+import { extensionFeaturesQueryKey } from "@/api/extension-features";
 import { extensionsApi } from "@/api/extensions";
+import { getSchemaTitles } from "@/lib/extension-schema";
 import type { ExtensionDetail, ExtensionSummary } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -84,6 +86,7 @@ export function ConfigModal({ extension, open, onOpenChange }: ConfigModalProps)
       setBusy(true);
       await extensionsApi.updateConfig(extension.id, JSON.stringify(parsed));
       await queryClient.invalidateQueries({ queryKey: ["admin", "extensions"] });
+      await queryClient.invalidateQueries({ queryKey: extensionFeaturesQueryKey });
       notifySuccess(t("Extensions.SaveSuccess"));
       onOpenChange(false);
     } catch (err: unknown) {
@@ -98,6 +101,7 @@ export function ConfigModal({ extension, open, onOpenChange }: ConfigModalProps)
   };
 
   const configKeys = useMemo(() => Object.keys(parsedValues), [parsedValues]);
+  const schemaTitles = useMemo(() => getSchemaTitles(detail?.configSchemaJson), [detail?.configSchemaJson]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -173,10 +177,10 @@ export function ConfigModal({ extension, open, onOpenChange }: ConfigModalProps)
                         >
                           <div>
                             <Label className="text-sm font-medium text-gray-800 dark:text-white/90">
-                              {key}
+                              {schemaTitles[key] ?? key}
                             </Label>
-                            <span className="block text-xs text-gray-500 dark:text-gray-400">
-                              Toggle for {key}
+                            <span className="block font-mono text-xs text-gray-500 dark:text-gray-400">
+                              {key}
                             </span>
                           </div>
                           <Switch
@@ -190,7 +194,7 @@ export function ConfigModal({ extension, open, onOpenChange }: ConfigModalProps)
                     return (
                       <div key={key} className="space-y-1.5">
                         <Label className="text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-300">
-                          {key}
+                          {schemaTitles[key] ?? key}
                         </Label>
                         <Input
                           type={isNum ? "number" : "text"}
