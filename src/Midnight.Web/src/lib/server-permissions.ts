@@ -22,6 +22,7 @@ export const ServerPermissions = {
   FileUpdate: "file.update",
   FileDelete: "file.delete",
   FileArchive: "file.archive",
+  FileSftp: "file.sftp",
 
   BackupRead: "backup.read",
   BackupCreate: "backup.create",

@@ -159,6 +159,7 @@ builder.Services.AddScoped<AvatarService>();
 builder.Services.AddScoped<NodeService>();
 builder.Services.AddScoped<AllocationService>();
 builder.Services.AddScoped<NodeClient>();
+builder.Services.AddScoped<SftpAuthService>();
 builder.Services.AddScoped<IShardCollectionService, ShardCollectionService>();
 builder.Services.AddScoped<IShardService, ShardService>();
 builder.Services.AddScoped<IShardVariableService, ShardVariableService>();

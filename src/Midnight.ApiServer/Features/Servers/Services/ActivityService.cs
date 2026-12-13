@@ -157,6 +157,7 @@ public static class ActivityEvents
     public const string FilePull = "server:file.pull";
     public const string FileUpload = "server:file.upload";
     public const string FileDownload = "server:file.download";
+    public const string SftpLogin = "server:sftp.login";
 
     public const string BackupCreate = "server:backup.create";
     public const string BackupComplete = "server:backup.complete";
