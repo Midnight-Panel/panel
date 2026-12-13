@@ -18,10 +18,23 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 5_000 } },
 });
 
-/** Sileo toasts in the panel's light or dark theme, see lib/notify.ts */
+/**
+ * Sileo toasts, see lib/notify.ts. Always a dark pill: Sileo's own "dark" theme draws a light pill on dark pages,
+ * which glares in the panel. In dark mode the pill is a bit lighter than the page so it stands out.
+ */
 function ThemedToaster() {
   const { theme } = useTheme();
-  return <Toaster theme={theme} position="bottom-right" offset={{ bottom: 20, right: 20 }} />;
+  return (
+    <Toaster
+      theme="light"
+      position="bottom-right"
+      offset={{ bottom: 20, right: 20 }}
+      options={{
+        fill: theme === "dark" ? "#232327" : "#18181b",
+        styles: { description: "text-white/70!" },
+      }}
+    />
+  );
 }
 
 createRoot(document.getElementById("root")!).render(

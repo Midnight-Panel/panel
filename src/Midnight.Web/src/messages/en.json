@@ -50,7 +50,6 @@
     "Done": "Done",
     "Edit": "Edit",
     "Email": "Email",
-    "Error": "Something went wrong",
     "Name": "Name",
     "Password": "Password",
     "Remove": "Remove",
@@ -206,6 +205,13 @@
     "TwoFactorDescription": "Enter the 6 digit code from your authenticator app.",
     "TwoFactorHint": "Open your authenticator app and enter the current 6 digit code.",
     "TwoFactorTitle": "Two factor authentication"
+  },
+  "Toast": {
+    "Success": "Success",
+    "Error": "Error",
+    "Info": "Info",
+    "Warning": "Warning",
+    "Loading": "Working"
   },
   "Nav": {
     "Account": "Account",
