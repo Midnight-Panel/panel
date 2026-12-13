@@ -128,6 +128,20 @@ public class FileChmod
     public string Mode { get; set; } = "644";
 }
 
+/// <summary>The demon downloads a url into the server volume (POST /api/servers/{uuid}/files/pull on the demon)</summary>
+public class PullFileRequest
+{
+    [Required, Url, MaxLength(2048)]
+    public string Url { get; set; } = "";
+
+    [Required, MaxLength(4096)]
+    public string Directory { get; set; } = "/";
+
+    /// <summary>null = name from the url / Content-Disposition</summary>
+    [MaxLength(255)]
+    public string? FileName { get; set; }
+}
+
 public class StreamDownloadZipRequest
 {
     [Required, MinLength(1)]
